@@ -109,7 +109,7 @@ void SenseCapSolarBoard::whiteLedHeartbeatOff() {
 // 100 ms pulse every 5000 ms, non-blocking millis() with wrap-safe unsigned
 // arithmetic. Called from loop(); frozen while the OTA steady-on owns the LED.
 void SenseCapSolarBoard::updateWhiteStatusLed() {
-  if (white_led_ota_active_) return;
+  if (white_led_ota_active_ || !white_led_enabled_) return;
 
   const uint32_t now = millis();
   const uint32_t elapsed = (uint32_t)(now - white_led_last_pulse_at_);
@@ -142,5 +142,49 @@ bool SenseCapSolarBoard::startOTAUpdate(const char *id, char reply[]) {
     digitalWrite(LED_WHITE, LED_STATE_ON);
   }
   return started;
+}
+
+// Applies the user preference immediately. Turning the heartbeat off mid-pulse
+// releases the PWM and holds the pin LOW; turning it on restarts the 5 s cycle.
+// The OTA steady-on indicator is left alone (it is temporary and user-initiated).
+void SenseCapSolarBoard::setWhiteLedEnabled(bool enable) {
+  white_led_enabled_ = enable;
+  if (white_led_ota_active_) return;
+  if (!enable) {
+    whiteLedHeartbeatOff();
+    white_led_pulse_active_ = false;
+  } else {
+    white_led_last_pulse_at_ = millis();
+  }
+}
+
+void SenseCapSolarBoard::attachDynamicPrefs(KeyValueStore* prefs) {
+  _prefs = prefs;
+
+  char value[8] = { 0 };
+  if (_prefs && _prefs->getByKey("white_led", value, sizeof(value) - 1)) {
+    setWhiteLedEnabled(strcmp(value, "1") == 0);   // absent or "0" => off (default)
+  }
+}
+
+bool SenseCapSolarBoard::handleCommand(const char* command, uint32_t sender_timestamp, char* reply) {
+  if (strcmp(command, "get led.white.heartbeat") == 0) {
+    sprintf(reply, "> %s", white_led_enabled_ ? "on" : "off");
+    return true;
+  }
+  if (memcmp(command, "set led.white.heartbeat ", 24) == 0) {
+    const char* arg = &command[24];
+    bool enable = strcmp(arg, "on") == 0;
+    if (!enable && strcmp(arg, "off") != 0) {
+      strcpy(reply, "Error: state must be on or off");
+    } else if (_prefs && !_prefs->setByKey("white_led", enable ? "1" : "0")) {
+      strcpy(reply, "Error: failed to save setting");
+    } else {
+      setWhiteLedEnabled(enable);
+      sprintf(reply, "OK - white LED heartbeat %s", enable ? "on" : "off");
+    }
+    return true;
+  }
+  return false;   // not handled
 }
 #endif  // SENSECAP_SOLAR_WHITE_LED

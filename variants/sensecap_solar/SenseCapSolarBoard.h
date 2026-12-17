@@ -12,7 +12,12 @@ class SenseCapSolarBoard : public NRF52BoardDCDC {
   bool white_led_ota_active_ = false;
   bool white_led_pulse_active_ = false;
   uint32_t white_led_last_pulse_at_ = 0;
+  // User preference, persisted under the "white_led" key in the custom
+  // prefs store. Defaults to off; `set led.white.heartbeat on` enables it.
+  bool white_led_enabled_ = false;
+  KeyValueStore* _prefs = NULL;
 
+  void setWhiteLedEnabled(bool enable);
   void whiteLedHeartbeatOn();    // start 1 kHz PWM at 10% duty on LED_WHITE
   void whiteLedHeartbeatOff();   // stop/release PWM, hold LED_WHITE LOW
   void updateWhiteStatusLed();   // non-blocking 100 ms pulse every 5000 ms
@@ -32,6 +37,10 @@ public:
   // existing board.loop() call (must chain to NRF52BoardDCDC::loop() to feed the watchdog).
   void loop() override;
   bool startOTAUpdate(const char *id, char reply[]) override;
+  // Loads the persisted white-LED preference and enables the CLI commands
+  // `get led.white.heartbeat` / `set led.white.heartbeat on|off`.
+  void attachDynamicPrefs(KeyValueStore* prefs);
+  bool handleCommand(const char* command, uint32_t sender_timestamp, char* reply) override;
 #endif
 
 #if defined(P_LORA_TX_LED)
