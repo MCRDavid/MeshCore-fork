@@ -529,6 +529,21 @@ Refer to the node's manual for the correct settings to use.
 
 ---
 
+#### View or change the white LED heartbeat on SenseCAP Solar repeaters
+**Usage:**
+- `get led.white.heartbeat`
+- `set led.white.heartbeat <state>`
+
+**Parameters:**
+- `state`: `on`|`off`
+
+**Default:** `off`
+
+**Notes:**
+- Only affects the dimmed white heartbeat. The white LED still lights during `start ota`.
+
+---
+
 ### Routing
 
 #### View or change this node's repeat flag
